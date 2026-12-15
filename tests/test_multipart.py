@@ -379,6 +379,37 @@ def test_multipart_encode_files_raises_exception_with_text_mode_file() -> None:
             httpx.Request("POST", url, data={}, files=files)  # type: ignore
 
 
+def test_multipart_rejects_wrapped_text_files_before_sending() -> None:
+    with tempfile.NamedTemporaryFile(mode="w+", encoding="utf-8") as upload:
+        upload.write("café")
+        files = {"file": ("test.txt", upload, "text/plain")}
+        with pytest.raises(TypeError, match="binary mode"):
+            httpx.Request("POST", "https://example.com", files=files)  # type: ignore
+
+
+def test_multipart_accepts_wrapped_binary_files() -> None:
+    with tempfile.NamedTemporaryFile(mode="w+b") as upload:
+        upload.write(b"\x00\xff")
+        upload.flush()
+        request = httpx.Request(
+            "POST", "https://example.com", files={"file": ("data.bin", upload)}
+        )
+        body = request.read()
+        assert b"\x00\xff" in body
+        assert int(request.headers["Content-Length"]) == len(body)
+
+
+def test_multipart_accepts_binary_stream_with_read_mode() -> None:
+    # Older Python versions expose "r" on binary ZipExtFile streams.
+    class BinaryReader(io.BytesIO):
+        mode = "r"
+
+    request = httpx.Request(
+        "POST", "https://example.com", files={"file": BinaryReader(b"\x00\xff")}
+    )
+    assert b"\x00\xff" in request.read()
+
+
 def test_multipart_encode_non_seekable_filelike() -> None:
     """
     Test that special readable but non-seekable filelike objects are supported.

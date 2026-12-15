@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 * Minimum supported Python version is now 3.10
 
+### Fixed
+
+* Reject wrapped text-mode files such as `NamedTemporaryFile(mode="w+")`
+  when constructing a multipart request. Binary temporary files remain supported.
+
 ### Added
 
 * Expose `FunctionAuth` from the public API. (#3699)

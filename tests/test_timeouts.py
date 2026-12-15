@@ -1,3 +1,6 @@
+import socket
+import typing
+
 import pytest
 
 import httpx
@@ -14,12 +17,22 @@ async def test_read_timeout(server):
 
 @pytest.mark.anyio
 async def test_write_timeout(server):
-    timeout = httpx.Timeout(None, write=1e-6)
+    # A single large write may be buffered entirely on Windows. Stream
+    # chunks until the slow server applies backpressure instead.
+    async def chunks() -> typing.AsyncIterator[bytes]:
+        chunk = b"*" * 65536
+        for _ in range(128):
+            yield chunk
 
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    transport = httpx.AsyncHTTPTransport(
+        socket_options=[(socket.SOL_SOCKET, socket.SO_SNDBUF, 8192)]
+    )
+    timeout = httpx.Timeout(None, write=0.001)
+    async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
         with pytest.raises(httpx.WriteTimeout):
-            data = b"*" * 1024 * 1024 * 100
-            await client.put(server.url.copy_with(path="/slow_response"), content=data)
+            await client.put(
+                server.url.copy_with(path="/slow_response"), content=chunks()
+            )
 
 
 @pytest.mark.anyio

@@ -20,10 +20,11 @@ def test_load_ssl_config_verify_non_existing_file():
         context.load_verify_locations(cafile="/path/to/nowhere")
 
 
-def test_load_ssl_with_keylog(monkeypatch: typing.Any) -> None:
-    monkeypatch.setenv("SSLKEYLOGFILE", "test")
+def test_load_ssl_with_keylog(monkeypatch: typing.Any, tmp_path: Path) -> None:
+    keylog = str(tmp_path / "test")
+    monkeypatch.setenv("SSLKEYLOGFILE", keylog)
     context = httpx.create_ssl_context()
-    assert context.keylog_filename == "test"
+    assert context.keylog_filename == keylog
 
 
 def test_load_ssl_config_verify_existing_file():
